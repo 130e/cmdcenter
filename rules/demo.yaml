@@ -1,0 +1,56 @@
+name: demo
+
+defaults:
+  step_timeout_sec: 30
+
+agents:
+  - id: server
+    token: server_secret
+
+  - id: client
+    token: client_secret
+
+steps:
+  - id: init_run
+    action: init
+    agent: client
+    depends_on: []
+
+  - id: start_server
+    action: start
+    agent: server
+    handle: server_proc
+    command:
+      program: bash
+      args: ["bin/server.sh", "${port}", "${run_id}"]
+    depends_on: [init_run]
+
+  - id: wait_server_started
+    action: wait
+    agent: server
+    handle: server_proc
+    for: any_started
+    depends_on: [start_server]
+
+  - id: start_client
+    action: start
+    agent: client
+    handle: client_proc
+    command:
+      program: bash
+      args: ["bin/client.sh", "${port}", "${run_id}"]
+    depends_on: [wait_server_started]
+
+  - id: wait_client_done
+    action: wait
+    agent: client
+    handle: client_proc
+    for: any
+    depends_on: [start_client]
+    timeout_sec: 180
+
+  - id: stop_server
+    action: stop
+    agent: server
+    handle: server_proc
+    depends_on: [wait_client_done]
